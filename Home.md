@@ -20,4 +20,14 @@ We have been using the [BMA400](https://www.bosch-sensortec.com/products/motion-
 
 We have evaluated both these replacement candidates (see [MC3635](https://github.com/kriswiner/MC3635) and [LIS2DW12](https://github.com/kriswiner/LIS2DW12)). The MC3635 offers a "sniff" mode which allows "wake-on-motion" functionality at a cost of just 0.3 uA at 7 Hz sample rate. The MC3635 works as advertised. However, we prefer the LIS2DW12 for three reasons: 1) the LIS2DW12 has two interrupts and the MC3635 only one, 2) the LIS2DW12 documentation is better and, therefore, the LIS2DW12 is easier to use, and 3) the LIS2DW12 has "stationary" mode. So we will limit further discussion to how to use the LIS2DW12 and why "stationary" mode is so useful.
 
+Like most MEMs accelerometers, the LIS2DW12 offers embedded activity/inactivity detect functionality. This is activated in the LIS2DW12 by enabling sleep detect (setting bit 6 in register LIS2DW12_WAKE_UP_THS), setting a wake threshold (31.25 mg resolution at 2 g full scale), and setting activity/inactivity times in register LIS2DW12_WAKE_UP_DUR as follows:
+
+`// enable sleep detect (bit 6), set wake threshold 1 LSB = 1/64 of full scale
+   _i2c_bus->writeByte(LIS2DW12_ADDRESS, LIS2DW12_WAKE_UP_THS, 0x40 | 0x02); //  62.5 mg threshold for wake on any axis, n x 31.25 mgs at 2 g FS
+  // wake-up from sleep duration (bits 5-6) * n/odr, at 25 Hz max is 4/25 = 0.16 s
+  // inactivity delay before sleep (bits 0 - 3) 512*n/odr, at 25 Hz, 0 is 0.64 s, 1 is 20.5 s, max is 327 sec
+  _i2c_bus->writeByte(LIS2DW12_ADDRESS, LIS2DW12_WAKE_UP_DUR, 0x40 | 0x01);  // set inactivity delay before sleep to 20.5 s at 25 Hz odr`
+
+You can see the full sketch and further details [here](https://github.com/kriswiner/LIS2DW12/tree/main/LIS2DW12_SleepWake_Ladybug).
+
 
