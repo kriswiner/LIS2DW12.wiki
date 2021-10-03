@@ -22,7 +22,7 @@ We have evaluated both these replacement candidates (see [MC3635](https://github
 
 Like most MEMs accelerometers, the LIS2DW12 offers embedded activity/inactivity detect functionality. This is activated in the LIS2DW12 by enabling sleep detect (setting bit 6 in register LIS2DW12_WAKE_UP_THS), setting a wake threshold (31.25 mg resolution at 2 g full scale), and setting activity/inactivity times in register LIS2DW12_WAKE_UP_DUR as follows:
 
-`     // enable sleep detect (bit 6), set wake threshold 1 LSB = 1/64 of full scale
+`      // enable sleep detect (bit 6), set wake threshold 1 LSB = 1/64 of full scale
 
       _i2c_bus->writeByte(LIS2DW12_ADDRESS, LIS2DW12_WAKE_UP_THS, 0x40 | 0x02); //  62.5 mg threshold for wake on any axis, n x 31.25 mgs at 2 g FS
 
