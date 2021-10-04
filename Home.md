@@ -1,6 +1,7 @@
 **Wake-on-motion for ultra-low-power portable/wearable devices**
 
 By Kris Winer, Tlera Corporation
+
 October 1, 2021
 
 Motion detection via low-cost MEMs sensors has many applications including navigation and absolute orientation estimation, presence detection, and vibrational analysis to name a few. We are all familiar with functions embedded in our smart phones like compass, landscape/portrait orientation detect (changes the display orientation) and free-fall detect (turns off the smartphone when dropped to minimize damage to the electronics). These are all made possible by inexpensive MEMs sensors embedded in every smart device. There is one other smart device feature everyone uses but not everyone knows in detail how it works: wake-on-motion.  
@@ -36,6 +37,19 @@ You can see the full sketch and further details [here](https://github.com/kriswi
 
 The way this works is that the accelerometer runs at whatever sample rate and in whatever power mode the user sets for the active or "awake" state of the accelerometer. This could be 400 Hz, HIGH_PERFORMANCE mode in order to allow single- and double-tap detect, somewhat lower performance, say, 25 Hz and LowPowerMode 4 to enable orientation (landscape/portrait) change detect, _etc_. When the motion drops below the user-set threshold for longer than the user-set time (62.5 mg for 20.5 seconds as above), the accelerometer automatically enters whichever low-power mode the user had previously selected at a fixed 12.5 Hz. Depending on the low power mode selected, the accelerometer power usage when in this "sleep" state will be between 1 and 4 uA. Thus the accelerometer can function at whatever level the user requires in the wake state, detect a "no-motion" transition, alert the host MCU via interrupt and then drop automatically into a low power state. Furthermore, the accelerometer can detect a "motion" transition, alert the MCU host via interrupt and automatically return to the previous power state and sample rate. Once configured via the two registers above, these transitions occur automatically which simplifies power management for the host firmware.
 
-But there is another trick that the embedded activity/inactivity recognition engine allows that can be very useful for ergonometric and other motion analyses. The embedded 32 sample FIFO (First In First Out) buffer can be used to continuously store data samples while the accelerometer is in its low-power mode. When a "wake" event occurs, the FIFO will automatically switch on wake interrupt from continuous mode to FIFO mode and stop when the FIFO is full. In this way, a 32-sample record of the acceleration history (~2 seconds with settings above) of the wake event can be captured for later analysis.
+But there is another trick that the embedded activity/inactivity recognition engine can do that can be very useful for ergonometric and other motion analyses. The embedded 32 sample FIFO (First In First Out) buffer can be used to continuously store data samples while the accelerometer is in its low-power "sleep" mode. When a "wake" event causing an interrupt occurs, the FIFO will automatically switch from continuous mode to FIFO mode and stop collecting data when the FIFO is full. In this way, a 32-sample record of the acceleration history (~2 seconds with settings above) of the wake event can be captured for later analysis.
 
+The wake-on-motion and sleep-on-motion functionality provided by the embedded activity/inactivity engine as described costs about 1.5 uA @ 3.3 V in LPMode1 as we measure it. This is about twice what the BMA400 uses and 5x higher than the MC3635. If this were the end of the story we might be tempted to spend more time getting to know the MC3635. However, the LIS2DW12 has one more feature that can cut this power cost by about 3x. This is stationary mode, which is part of the Android motion sensor specification. By setting LPMode 1, the sample rate to 1.6 Hz (lowest), and setting one bit in register LIS2DW12_WAKE_UP_DUR as follows:
 
+`
+
+    // enable sleep detect (bit 6), set wake threshold 1 LSB = 1/64 of full scale
+    _i2c_bus->writeByte(LIS2DW12_ADDRESS, LIS2DW12_WAKE_UP_THS, 0x40 | 0x02); //  62.5 mg threshold for wake on any axis, n x 31.25 mgs at 2 g FS
+    // wake-up from sleep duration (bits 5-6) * n/odr, at 1.6 Hz max is 4/1.6 = 2.5 s, set to 0.625 s
+    // inactivity delay before sleep (bits 0 - 3) 512*n/odr, at 25 Hz, 0 is 16/odr, 1 is 320 s, set to 10 s
+    // set stationary bit 4
+    _i2c_bus->writeByte(LIS2DW12_ADDRESS, LIS2DW12_WAKE_UP_DUR, 0x20 | **0x10**);  // set inactivity delay before sleep to 10 s at 1.6 Hz odr
+`
+an average accelerometer power usage of 0.55 uA @ 3V3 can be achieved whether in sleep or wake mode. This is because stationary mode is identical to activity/inactivity detect _except_ that the power mode and sample rate _are not_ changed from wake to sleep mode. This means the user can set the accelerometer to the absolute lowest power setting and the MCU host can get wake-on-motion and sleep-on-no-motion interrupts as before when the user-programmed thresholds for motion and timing are crossed. Since the sample rate is now 1.6 seconds though, there is a lot less flexibility in the timing i.e., sleep dwell time is either 10 seconds, or 320 seconds, or larger.
+
+Now you might be asking yourself, "What is all the fuss over one uA here...?" Well, it is true that for many applications where the total device sleep current might be ~10 uA, whether it is 9 uA or 11 uA probably doesn't matter too much. However, if a device is intended to be deployed remotely and last for months or years between battery charges/changes, then 1 uA is ~9 mAH per year and for some applications this might matter.  
