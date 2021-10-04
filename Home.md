@@ -48,7 +48,7 @@ The wake-on-motion and sleep-on-motion functionality provided by the embedded ac
     // wake-up from sleep duration (bits 5-6) * n/odr, at 1.6 Hz max is 4/1.6 = 2.5 s, set to 0.625 s
     // inactivity delay before sleep (bits 0 - 3) 512*n/odr, at 25 Hz, 0 is 16/odr, 1 is 320 s, set to 10 s
     // set stationary bit 4
-    _i2c_bus->writeByte(LIS2DW12_ADDRESS, LIS2DW12_WAKE_UP_DUR, 0x20 | **0x10**);  // set inactivity delay before sleep to 10 s at 1.6 Hz odr
+    _i2c_bus->writeByte(LIS2DW12_ADDRESS, LIS2DW12_WAKE_UP_DUR, 0x20 | 0x10);  // set inactivity delay before sleep to 10 s at 1.6 Hz odr
 `
 
 an average accelerometer power usage of 0.55 uA @ 3V3 can be achieved whether in sleep or wake mode. This is because stationary mode is identical to activity/inactivity detect _except_ that the power mode and sample rate _are not_ changed from wake to sleep mode. This means the user can set the accelerometer to the absolute lowest power setting and the MCU host can get wake-on-motion and sleep-on-no-motion interrupts as before when the user-programmed thresholds for motion and timing are crossed. Since the sample rate is now 1.6 seconds though, there is a lot less flexibility in the timing _i.e._, time-to-sleep is either 10 seconds, or 320 seconds, or larger.
