@@ -23,14 +23,19 @@ We have evaluated both these replacement candidates (see [MC3635](https://github
 Like most MEMs accelerometers, the LIS2DW12 offers embedded activity/inactivity detect functionality. This is activated in the LIS2DW12 by enabling sleep detect (setting bit 6 in register LIS2DW12_WAKE_UP_THS), setting a wake threshold (31.25 mg resolution at 2 g full scale), and setting activity/inactivity times in register LIS2DW12_WAKE_UP_DUR as follows:
 
 `     
-          // enable sleep detect (bit 6), set wake threshold 1 LSB = 1/64 of full scale
-          _i2c_bus->writeByte(LIS2DW12_ADDRESS, LIS2DW12_WAKE_UP_THS, 0x40 | 0x02); //  62.5 mg threshold for wake on any axis, n x 31.25 mgs at 2 g FS
 
-          // wake-up from sleep duration (bits 5-6) * n/odr, at 25 Hz max is 4/25 = 0.16 s
-          // inactivity delay before sleep (bits 0 - 3) 512*n/odr, at 25 Hz, 0 is 0.64 s, 1 is 20.5 s, max is 327 sec
-          _i2c_bus->writeByte(LIS2DW12_ADDRESS, LIS2DW12_WAKE_UP_DUR, 0x40 | 0x01);  // set inactivity delay before sleep to 20.5 s at 25 Hz odr
+       // enable sleep detect (bit 6), set wake threshold 1 LSB = 1/64 of full scale
+       _i2c_bus->writeByte(LIS2DW12_ADDRESS, LIS2DW12_WAKE_UP_THS, 0x40 | 0x02); //  62.5 mg threshold for wake on any axis, n x 31.25 mgs at 2 g FS
+
+       // wake-up from sleep duration (bits 5-6) * n/odr, at 25 Hz max is 4/25 = 0.16 s
+       // inactivity delay before sleep (bits 0 - 3) 512*n/odr, at 25 Hz, 0 is 0.64 s, 1 is 20.5 s, max is 327 sec
+       _i2c_bus->writeByte(LIS2DW12_ADDRESS, LIS2DW12_WAKE_UP_DUR, 0x40 | 0x01);  // set inactivity delay before sleep to 20.5 s at 25 Hz odr
 `
 
 You can see the full sketch and further details [here](https://github.com/kriswiner/LIS2DW12/tree/main/LIS2DW12_SleepWake_Ladybug).
+
+The way this works is that the accelerometer runs at whatever sample rate and in whatever power mode the user sets for the active or "awake" state of the accelerometer. This could be 400 Hz, HIGH_PERFORMANCE mode in order to allow single- and double-tap detect, somewhat lower performance, say, 25 Hz and LowPowerMode 4 to enable orientation (landscape/portrait) change detect, _etc_. When the motion drops below the user-set threshold for longer than the user-set time (62.5 mg for 20.5 seconds as above), the accelerometer automatically enters whichever low-power mode the user had previously selected at a fixed 12.5 Hz. Depending on the low power mode selected, the accelerometer power usage when in this "sleep" state will be between 1 and 4 uA. Thus the accelerometer can function at whatever level the user requires in the wake state, detect a "no-motion" transition, alert the host MCU via interrupt and then drop automatically into a low power state. Furthermore, the accelerometer can detect a "motion" transition, alert the MCU host via interrupt and automatically return to the previous power state and sample rate. Once configured via the two registers above, these transitions occur automatically which simplifies power management for the host firmware.
+
+But there is another trick that the embedded activity/inactivity recognition engine allows that can be very useful for ergonometric and other motion analyses. The embedded 32 sample FIFO (First In First Out) buffer can be used to continuously store data samples while the accelerometer is in its low-power mode. When a "wake" event occurs, the FIFO will automatically switch on wake interrupt from continuous mode to FIFO mode and stop when the FIFO is full. In this way, a 32-sample record of the acceleration history (~2 seconds with settings above) of the wake event can be captured for later analysis.
 
 
