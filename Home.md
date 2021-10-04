@@ -25,12 +25,12 @@ Like most MEMs accelerometers, the LIS2DW12 offers embedded activity/inactivity 
 
 `     
 
-       // enable sleep detect (bit 6), set wake threshold 1 LSB = 1/64 of full scale
-       _i2c_bus->writeByte(LIS2DW12_ADDRESS, LIS2DW12_WAKE_UP_THS, 0x40 | 0x02); //  62.5 mg threshold for wake on any axis, n x 31.25 mgs at 2 g FS
+    // enable sleep detect (bit 6), set wake threshold 1 LSB = 1/64 of full scale
+    _i2c_bus->writeByte(LIS2DW12_ADDRESS, LIS2DW12_WAKE_UP_THS, 0x40 | 0x02); //  62.5 mg threshold for wake on any axis, n x 31.25 mgs at 2 g FS
 
-       // wake-up from sleep duration (bits 5-6) * n/odr, at 25 Hz max is 4/25 = 0.16 s
-       // inactivity delay before sleep (bits 0 - 3) 512*n/odr, at 25 Hz, 0 is 0.64 s, 1 is 20.5 s, max is 327 sec
-       _i2c_bus->writeByte(LIS2DW12_ADDRESS, LIS2DW12_WAKE_UP_DUR, 0x40 | 0x01);  // set inactivity delay before sleep to 20.5 s at 25 Hz odr
+    // wake-up from sleep duration (bits 5-6) * n/odr, at 25 Hz max is 4/25 = 0.16 s
+    // inactivity delay before sleep (bits 0 - 3) 512*n/odr, at 25 Hz, 0 is 0.64 s, 1 is 20.5 s, max is 327 sec
+    _i2c_bus->writeByte(LIS2DW12_ADDRESS, LIS2DW12_WAKE_UP_DUR, 0x40 | 0x01);  // set inactivity delay before sleep to 20.5 s at 25 Hz odr
 `
 
 You can see the full sketch and further details [here](https://github.com/kriswiner/LIS2DW12/tree/main/LIS2DW12_SleepWake_Ladybug).
@@ -50,6 +50,9 @@ The wake-on-motion and sleep-on-motion functionality provided by the embedded ac
     // set stationary bit 4
     _i2c_bus->writeByte(LIS2DW12_ADDRESS, LIS2DW12_WAKE_UP_DUR, 0x20 | **0x10**);  // set inactivity delay before sleep to 10 s at 1.6 Hz odr
 `
-an average accelerometer power usage of 0.55 uA @ 3V3 can be achieved whether in sleep or wake mode. This is because stationary mode is identical to activity/inactivity detect _except_ that the power mode and sample rate _are not_ changed from wake to sleep mode. This means the user can set the accelerometer to the absolute lowest power setting and the MCU host can get wake-on-motion and sleep-on-no-motion interrupts as before when the user-programmed thresholds for motion and timing are crossed. Since the sample rate is now 1.6 seconds though, there is a lot less flexibility in the timing i.e., sleep dwell time is either 10 seconds, or 320 seconds, or larger.
+
+an average accelerometer power usage of 0.55 uA @ 3V3 can be achieved whether in sleep or wake mode. This is because stationary mode is identical to activity/inactivity detect _except_ that the power mode and sample rate _are not_ changed from wake to sleep mode. This means the user can set the accelerometer to the absolute lowest power setting and the MCU host can get wake-on-motion and sleep-on-no-motion interrupts as before when the user-programmed thresholds for motion and timing are crossed. Since the sample rate is now 1.6 seconds though, there is a lot less flexibility in the timing _i.e._, time-to-sleep is either 10 seconds, or 320 seconds, or larger.
 
 Now you might be asking yourself, "What is all the fuss over one uA here...?" Well, it is true that for many applications where the total device sleep current might be ~10 uA, whether it is 9 uA or 11 uA probably doesn't matter too much. However, if a device is intended to be deployed remotely and last for months or years between battery charges/changes, then 1 uA is ~9 mAH per year and for some applications this might matter.  
+
+At least the user has a choice. For pure wake-on-motion/sleep-on-no motion functionality at the lowest power cost, LIS2DW12 stationary mode is the way to go. For additional embedded functionality when awake with automatic fall back to a low power sleep state, the standard activity/inactivity detection works well. 
